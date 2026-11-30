@@ -1,11 +1,11 @@
-import React, { useMemo, useEffect, useRef, useState } from 'react';
+import React, { useMemo, useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkBreaks from 'remark-breaks';
 import rehypeSlug from 'rehype-slug';
-import { remarkCleanHeadings, remarkSmartLists, remarkCleanParagraphs } from '../lib/markdown-plugins';
+import { remarkCleanHeadings } from '../lib/markdown-plugins';
 import { api } from '../lib/api';
 import { FileText, Loader2, AlertCircle, ChevronRight, List } from 'lucide-react';
 import 'highlight.js/styles/nord.css';
@@ -30,22 +30,35 @@ mermaid.initialize({
 
 // Mermaid Component
 const Mermaid = ({ chart }: { chart: string }) => {
-    const ref = useRef<HTMLDivElement>(null);
     const [svg, setSvg] = useState('');
 
     useEffect(() => {
-        if (chart && ref.current) {
-            const id = `mermaid-${Math.random().toString(36).substr(2, 9)}`;
-            mermaid.render(id, chart).then(({ svg }) => {
-                setSvg(svg);
-            }).catch((error) => {
-                console.error("Mermaid error:", error);
+        if (!chart) return;
+
+        let cancelled = false;
+        const id = `mermaid-${Math.random().toString(36).slice(2, 11)}`;
+        mermaid.render(id, chart).then(({ svg: renderedSvg }) => {
+            if (!cancelled) {
+                setSvg(renderedSvg);
+            }
+        }).catch((error) => {
+            console.error("Mermaid error:", error);
+            if (!cancelled) {
                 setSvg(`<div class="text-red-500">Failed to render diagram</div>`);
-            });
-        }
+            }
+        });
+
+        return () => {
+            cancelled = true;
+        };
     }, [chart]);
 
-    return <div ref={ref} className="mermaid flex justify-center p-4 bg-white/5 rounded-lg overflow-x-auto" dangerouslySetInnerHTML={{ __html: svg }} />;
+    return (
+        <div
+            className="mermaid-container my-6 w-full p-4 bg-white/5 border border-white/10 rounded-lg overflow-x-auto"
+            dangerouslySetInnerHTML={{ __html: svg }}
+        />
+    );
 };
 
 // Register languages
@@ -184,7 +197,12 @@ export default function Dashboard() {
             const match = line.match(headerRegex);
             if (match) {
                 const level = match[1].length;
-                let text = match[2];
+                let text = match[2]
+                    .replace(/`([^`]+)`/g, '$1')
+                    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+                    .replace(/\*\*([^*]+)\*\*/g, '$1')
+                    .replace(/\*([^*]+)\*/g, '$1')
+                    .trim();
                 if (text.endsWith(':')) text = text.slice(0, -1);
                 const id = text.toLowerCase().replace(/[^\w\s-]/g, '').replace(/\s+/g, '-');
                 headers.push({ level, text, id });
@@ -263,32 +281,34 @@ export default function Dashboard() {
                             prose-strong:text-white prose-blockquote:border-l-primary prose-blockquote:bg-white/5 prose-blockquote:py-1 prose-blockquote:px-4 prose-blockquote:rounded-r-lg
                         ">
                             <ReactMarkdown
-                                remarkPlugins={[remarkGfm, remarkBreaks, remarkCleanHeadings, remarkSmartLists, remarkCleanParagraphs]}
+                                remarkPlugins={[remarkGfm, remarkBreaks, remarkCleanHeadings]}
                                 rehypePlugins={[rehypeSlug]}
                                 components={{
-                                    code({ node, inline, className, children, ...props }: any) {
-                                        const match = /language-(\w+)/.exec(className || '');
-                                        const language = match ? match[1] : null;
+                                    pre({ children, ...props }) {
+                                        const childArray = React.Children.toArray(children);
+                                        const codeElement = childArray.find((child) => React.isValidElement(child)) as
+                                            | React.ReactElement<{ className?: string; children?: React.ReactNode }>
+                                            | undefined;
 
-                                        if (!inline && language === 'mermaid') {
-                                            return <Mermaid chart={String(children).replace(/\n$/, '')} />;
-                                        }
+                                        if (codeElement) {
+                                            const codeClassName = codeElement.props.className || '';
+                                            const match = /language-([^\s]+)/.exec(codeClassName);
+                                            const language = match ? match[1] : null;
+                                            const rawCode = String(codeElement.props.children ?? '').replace(/\n$/, '');
 
-                                        if (!inline) {
+                                            if (language === 'mermaid') {
+                                                return <Mermaid chart={rawCode} />;
+                                            }
+
                                             try {
                                                 const validLanguage = getValidLanguage(language);
-
-                                                if (validLanguage === 'mermaid') {
-                                                    return <Mermaid chart={String(children).replace(/\n$/, '')} />;
-                                                }
-
-                                                const highlighted = hljs.highlight(String(children).replace(/\n$/, ''), { language: validLanguage }).value;
+                                                const highlighted = hljs.highlight(rawCode, { language: validLanguage }).value;
+                                                const resolvedClassName = codeClassName || `language-${validLanguage}`;
                                                 return (
-                                                    <pre className={className || 'language-bash'}>
+                                                    <pre className={resolvedClassName} {...props}>
                                                         <code
-                                                            className={className || 'language-bash'}
+                                                            className={resolvedClassName}
                                                             dangerouslySetInnerHTML={{ __html: highlighted }}
-                                                            {...props}
                                                         />
                                                     </pre>
                                                 );
@@ -297,12 +317,15 @@ export default function Dashboard() {
                                             }
                                         }
 
+                                        return <pre {...props}>{children}</pre>;
+                                    },
+                                    table({ children, ...props }) {
                                         return (
-                                            <code className={className} {...props}>
-                                                {children}
-                                            </code>
+                                            <div className="table-wrapper my-6 w-full overflow-x-auto rounded-lg border border-white/10">
+                                                <table {...props}>{children}</table>
+                                            </div>
                                         );
-                                    }
+                                    },
                                 }}
                             >
                                 {content || ''}

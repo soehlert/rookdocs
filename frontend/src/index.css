@@ -123,7 +123,42 @@ body {
 /* Ensure inline code OUTSIDE of pre still looks good */
 .prose :not(pre)>code {
   background-color: rgba(255, 255, 255, 0.1);
-  padding: 0.2em 0.4em;
+  padding: 0.15em 0.4em;
   border-radius: 0.25rem;
   font-size: 0.875em;
+  overflow-wrap: break-word;
+}
+
+/* Responsive markdown tables */
+.prose .table-wrapper table {
+  margin: 0;
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.prose .table-wrapper thead {
+  background-color: rgba(255, 255, 255, 0.05);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.prose .table-wrapper th,
+.prose .table-wrapper td {
+  padding: 0.75rem 1rem;
+  vertical-align: top;
+}
+
+.prose .table-wrapper tbody tr {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.prose .table-wrapper tbody tr:last-child {
+  border-bottom: 0;
+}
+
+/* Constrain Mermaid diagrams to container width without left-edge clipping */
+.prose .mermaid-container svg {
+  max-width: 100%;
+  height: auto;
+  display: block;
+  margin: 0 auto;
 }
