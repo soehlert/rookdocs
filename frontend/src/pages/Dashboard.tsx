@@ -4,21 +4,14 @@ import { useQuery } from '@tanstack/react-query';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkBreaks from 'remark-breaks';
+import rehypeHighlight from 'rehype-highlight';
 import rehypeSlug from 'rehype-slug';
+import { common } from 'lowlight';
+import dockerfile from 'highlight.js/lib/languages/dockerfile';
 import { remarkCleanHeadings } from '../lib/markdown-plugins';
 import { api } from '../lib/api';
 import { FileText, Loader2, AlertCircle, ChevronRight, List } from 'lucide-react';
 import 'highlight.js/styles/nord.css';
-import hljs from 'highlight.js/lib/core';
-import bash from 'highlight.js/lib/languages/bash';
-import yaml from 'highlight.js/lib/languages/yaml';
-import makefile from 'highlight.js/lib/languages/makefile';
-import json from 'highlight.js/lib/languages/json';
-import javascript from 'highlight.js/lib/languages/javascript';
-import typescript from 'highlight.js/lib/languages/typescript';
-import python from 'highlight.js/lib/languages/python';
-import go from 'highlight.js/lib/languages/go';
-import dockerfile from 'highlight.js/lib/languages/dockerfile';
 import mermaid from 'mermaid';
 
 // Initialize mermaid
@@ -27,6 +20,11 @@ mermaid.initialize({
     theme: 'dark',
     securityLevel: 'loose',
 });
+
+const rehypeHighlightOptions = {
+    languages: { ...common, dockerfile },
+    plainText: ['mermaid'],
+};
 
 // Mermaid Component
 const Mermaid = ({ chart }: { chart: string }) => {
@@ -59,59 +57,6 @@ const Mermaid = ({ chart }: { chart: string }) => {
             dangerouslySetInnerHTML={{ __html: svg }}
         />
     );
-};
-
-// Register languages
-hljs.registerLanguage('yaml', yaml);
-hljs.registerLanguage('makefile', makefile);
-hljs.registerLanguage('json', json);
-hljs.registerLanguage('javascript', javascript);
-hljs.registerLanguage('typescript', typescript);
-hljs.registerLanguage('python', python);
-hljs.registerLanguage('go', go);
-hljs.registerLanguage('dockerfile', dockerfile);
-hljs.registerLanguage('list', bash); // Register list as bash for path highlighting
-
-// Custom Bash Language Definition
-const customBash = (hljs: any) => {
-    const base = bash(hljs);
-
-    // Rule for prompt-based commands: $ command
-    const promptRule = {
-        begin: /^\s*[\$#]\s+/,
-        className: 'meta.prompt',
-        contains: [
-            {
-                className: 'built_in', // Highlight strictly the command word
-                begin: /[\w\.-]+/,
-                endsParent: true // Immediately exit to avoid highlighting args
-            }
-        ]
-    };
-
-    // Rule for implicit commands at start of line: command arg
-    const implicitCommandRule = {
-        className: 'built_in',
-        begin: /^\s*[\w\.-]+/,
-        end: /\s/, // Stop at first whitespace
-        excludeEnd: true
-    };
-
-    // Add generic rules to the top
-    if (base.contains) {
-        base.contains.unshift(promptRule);
-        base.contains.unshift(implicitCommandRule);
-    }
-
-    return base;
-};
-hljs.registerLanguage('bash', customBash);
-
-// Helper for finding valid language
-const getValidLanguage = (lang: string | null) => {
-    if (!lang) return 'bash';
-    if (lang === 'mermaid') return 'mermaid';
-    return hljs.getLanguage(lang) ? lang : 'bash';
 };
 
 export default function Dashboard() {
@@ -282,7 +227,7 @@ export default function Dashboard() {
                         ">
                             <ReactMarkdown
                                 remarkPlugins={[remarkGfm, remarkBreaks, remarkCleanHeadings]}
-                                rehypePlugins={[rehypeSlug]}
+                                rehypePlugins={[rehypeSlug, [rehypeHighlight, rehypeHighlightOptions]]}
                                 components={{
                                     pre({ children, ...props }) {
                                         const childArray = React.Children.toArray(children);
@@ -290,31 +235,9 @@ export default function Dashboard() {
                                             | React.ReactElement<{ className?: string; children?: React.ReactNode }>
                                             | undefined;
 
-                                        if (codeElement) {
-                                            const codeClassName = codeElement.props.className || '';
-                                            const match = /language-([^\s]+)/.exec(codeClassName);
-                                            const language = match ? match[1] : null;
-                                            const rawCode = String(codeElement.props.children ?? '').replace(/\n$/, '');
-
-                                            if (language === 'mermaid') {
-                                                return <Mermaid chart={rawCode} />;
-                                            }
-
-                                            try {
-                                                const validLanguage = getValidLanguage(language);
-                                                const highlighted = hljs.highlight(rawCode, { language: validLanguage }).value;
-                                                const resolvedClassName = codeClassName || `language-${validLanguage}`;
-                                                return (
-                                                    <pre className={resolvedClassName} {...props}>
-                                                        <code
-                                                            className={resolvedClassName}
-                                                            dangerouslySetInnerHTML={{ __html: highlighted }}
-                                                        />
-                                                    </pre>
-                                                );
-                                            } catch (e) {
-                                                console.warn("Highlight error:", e);
-                                            }
+                                        if (codeElement && /\blanguage-mermaid\b/.test(codeElement.props.className || '')) {
+                                            const rawChart = String(codeElement.props.children ?? '').replace(/\n$/, '');
+                                            return <Mermaid chart={rawChart} />;
                                         }
 
                                         return <pre {...props}>{children}</pre>;
