@@ -14,3 +14,4 @@ backend/.python-version
 backend/.ruff_cache/
 backend/.uv_cache/
 backend/.venv/
+backend/celerybeat-schedule*
