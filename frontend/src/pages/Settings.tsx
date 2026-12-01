@@ -99,10 +99,10 @@ export default function Settings() {
     };
 
     return (
-        <div className="flex-1 overflow-y-auto p-4 md:p-8 flex items-center justify-center min-h-full">
-            <div className="w-full max-w-2xl bg-sidebar-dark border border-white/10 rounded-xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-300">
+        <div className="h-full overflow-hidden p-4 md:p-8 flex items-center justify-center">
+            <div className="w-full max-w-2xl max-h-full flex flex-col bg-sidebar-dark border border-white/10 rounded-xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-300">
                 {/* Header */}
-                <div className="px-6 py-5 border-b border-white/10 flex items-center justify-between bg-white/5">
+                <div className="shrink-0 px-6 py-5 border-b border-white/10 flex items-center justify-between bg-white/5">
                     <div>
                         <h1 className="text-xl font-semibold text-white">Repositories</h1>
                         <p className="text-sm text-gray-400 mt-1">Add or sync your repos.</p>
@@ -115,9 +115,9 @@ export default function Settings() {
                     </button>
                 </div>
 
-                <div className="p-6">
+                <div className="p-6 flex-auto min-h-0 flex flex-col overflow-y-auto">
                     {/* Add Repo Form */}
-                    <div className="mb-8">
+                    <div className="mb-8 shrink-0">
                         <h2 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-4">Connect New</h2>
                         <form onSubmit={handleSubmit} className="space-y-4">
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -236,8 +236,8 @@ export default function Settings() {
                     </div>
 
                     {/* List Repos */}
-                    <div>
-                        <div className="flex items-center justify-between mb-4">
+                    <div className="flex-auto min-h-[140px] flex flex-col">
+                        <div className="flex items-center justify-between gap-4 mb-4 shrink-0">
                             <h2 className="text-xs font-bold text-gray-500 uppercase tracking-wider">Connected Repositories</h2>
                             <div className="relative w-64">
                                 <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
@@ -250,7 +250,7 @@ export default function Settings() {
                                 />
                             </div>
                         </div>
-                        <div className="space-y-3">
+                        <div className="flex-auto min-h-0 overflow-y-auto space-y-3 pr-1">
                             {isLoading ? (
                                 <div className="text-center py-4 text-gray-500 text-sm">Loading repositories...</div>
                             ) : (
@@ -326,7 +326,7 @@ export default function Settings() {
                     </div>
                 </div>
 
-                <div className="px-6 py-4 border-t border-white/10 bg-white/5 flex justify-end">
+                <div className="shrink-0 px-6 py-4 border-t border-white/10 bg-white/5 flex justify-end">
                     <button
                         onClick={() => navigate('/')}
                         className="text-sm font-medium text-gray-400 hover:text-white transition-colors"
